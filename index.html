@@ -670,7 +670,7 @@ function step(dt){
   if(S.silo===undefined){S.silo=1500;S.fuelAdd=0;S.wm=0;S.refill=false}
   S.silo=Math.max(0,S.silo-Ffeed*dt);if(S.silo<400)S.refill=true;if(S.silo>=2200)S.refill=false;
   if(S.refill){const add=c.Fmax*1.6*dt;S.silo+=add;S.fuelAdd+=add}
-  S.wm+=S.mfw*dt/1000;S.scHz=S.feedA>.5?10+0.38*S.feedA:0;
+  S.wm+=S.mfw*dt/1000;S.scHz=S.feedA>.5?10+0.38*S.feedA:0;S.scA=S.scHz>0?4.8*(.5+.3*S.scHz/50+(F.jam?.55:0)):0; // per screw, assumed 2.2 kW 400 V motor (FLA ≈ 4.8 A)
   S.eff=burn*LHV>0.05*c.Qst?(Qabs+Qe)/((burn+dump)*LHV+(ign?c.Qign:0))*100:NaN;
   S.ash=burn*c.ash/100;
   const hfg=2501-2.6*S.T, loss=c.Qst*0.008*Math.max(0,S.T-30)/150;
@@ -835,7 +835,7 @@ function render(rdt){
   $('kO').className='k'+(act('O2L')?' wrn':'');
   // tags
   const v=(id,t)=>{TV[id]=t;const e=$('v_'+id);if(e)e.textContent=t};
-  v('tt201',fmt(S.Tfur,0)+' °C');v('pt201',(S.draft>0?'+':'')+fmt(S.draft,1)+' mmH₂O ('+fmt(S.draft*9.807,0)+' Pa)');v('sc101',fmt(S.feedA,0)+' %'+(F.jam?' ติด':''));
+  v('tt201',fmt(S.Tfur,0)+' °C');v('pt201',(S.draft>0?'+':'')+fmt(S.draft,1)+' mmH₂O ('+fmt(S.draft*9.807,0)+' Pa)');v('sc101',fmt(S.scHz,1)+' Hz · '+fmt(S.scA,1)+' A'+(F.jam?' ติด':''));
   v('wi201',fmt(S.bed,0)+' kg');v('pt101',fmt(S.Pg,2)+' barg');v('ft101',fmt(S.ms*3.6,2)+' t/h');
   v('tt202',fmt(S.Tflue,0)+' °C');v('gr101',F.grate?'ค้าง':S.grRate>0?GZ.n.map((n,z)=>n[0]+(S.gmov[z]?'▶':'·')).join(' ')+' · '+fmt(S.resT[1],0)+' นาที':'หยุด');
   if(S.tm){for(let z=0;z<3;z++){const e=$('gc'+z);if(!e)break;e.textContent=fmt(cycT(S.tm[z]),0);$('gv'+z).textContent=fmt(S.vz[z],0);$('gr'+z).textContent=fmt(S.resT[z],1);const g=$('gs'+z);g.textContent=S.gmov[z]?'ยืด':S.gpos[z]>=1?'ค้าง':S.gpos[z]>0?'หด':'รอ';g.className=S.gmov[z]?'mv':'';
@@ -934,7 +934,7 @@ const th=x=>fmt(x*3.6,2)+' t/h';
 const PATHS={
  gas:{n:'เชื้อเพลิง → ไอเสีย → อุ่นน้ำใน Economizer → ปล่อง',c:'#ff6a00',s:[
   ['บ่อรับ + สายพานโซ่',S=>`${FUELS[U.fuel][0]} · ${fmt((S.burn+(S.dump||0))*3600,0)} kg/h`,'ตักเชื้อเพลิงลงบ่อ สายพานลำเลียงขึ้นฮอปเปอร์หน้าเตา'],
-  ['สกรูป้อน 4 ชุด',S=>`ความเร็ว ${fmt(S.feedA,0)} %`,'ปรับรอบตามอัตราการเผาที่ PID แรงดันสั่ง'],
+  ['สกรูป้อน 4 ชุด',S=>`${fmt(S.scHz,1)} Hz · ${fmt(S.scA,1)} A ต่อตัว`,'ปรับรอบตามอัตราการเผาที่ PID แรงดันสั่ง'],
   ['ตะกรับ 3 โซน + FD / SA',S=>`Top→Middle→Ash ${S.resT?S.resT.map(x=>fmt(x,0)).join('/'):'-'} นาที · FD ${fmt(S.fdA/2,1)} Hz · SA ${fmt((S.saA||0)/2,1)} Hz · CO ${fmt(S.CO10,0)} ppm`,'Top ไล่ความชื้น · Middle ปล่อย volatiles เผาหลัก · Ash เผาถ่านจนเป็นเถ้า · FD เป่าใต้ตะกรับ SA ฉีดเหนือเบดให้ก๊าซเผาหมด'],
   ['ห้องเผาผนังท่อน้ำ (กลับที่ 1)',S=>`${fmt(S.Tfur,0)} °C · O₂ ${fmt(S.O2,1)} %`,'เปลวไฟแผ่รังสีให้ท่อน้ำรอบห้องเผา น้ำในท่อหมุนเวียนกับหม้อ'],
   ['ท่อไฟในหม้อ (กลับที่ 2)',S=>`ให้ความร้อนน้ำ ${fmt(S.Qabs/1000,2)} MW · ไอเสียออก ${fmt(S.Tflue,0)} °C`,'ก๊าซร้อนวิ่งในท่อไฟจากหน้าไปท้ายหม้อ ต้มน้ำรอบท่อเป็นไอ'],
