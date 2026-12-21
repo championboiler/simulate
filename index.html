@@ -480,7 +480,7 @@ function makeCfg(C,fk='wood'){
   const Ca=airR*1.005,CminA=Math.min(Cg,Ca),CrA=CminA/Math.max(Cg,Ca),loA=cfNTU(CrA,Ca*65/(CminA*(205-25)));
   const nSc=C<=6000?4:C<=10000?5:6;  // screw feeders per model (TPE: 4–6 t → 4, 8–10 t → 5, 15 t → 6)
   return {nSc,C,fk,ash,mN,Ckgs,Qst,LHV,Ast,Fr,Fmax,AirMax,Mnorm,Mlo:.7*Mnorm,Mhi:1.3*Mnorm,Cmetal:4*C*0.5,
-    pumpCap:1.5*Ckgs,Krad,fdKW:+(1.1*C/1000).toFixed(1),saKW:+(1.5*C/1000).toFixed(1),idKW:+(7.4*C/1000).toFixed(1),leak:.08,AirP:.45,AirS:.55,UA,UAe:lo*Cmin,UAa:loA*CminA,tb:150,Qign:0.08*Fmax*LHVn,Kp:22,Ti:420,Tfw:95,Qref:Fmax*LHVn};
+    pumpCap:1.5*Ckgs,Krad,fdKW:+(1.1*C/1000).toFixed(1),saKW:+(1.5*C/1000).toFixed(1),idKW:+(7.4*C/1000).toFixed(1),Kco:11.5,leak:.08,AirP:.45,AirS:.55,UA,UAe:lo*Cmin,UAa:loA*CminA,tb:150,Qign:0.08*Fmax*LHVn,Kp:22,Ti:420,Tfw:95,Qref:Fmax*LHVn};
 }
 let cfg=makeCfg(6000,'rubber');
 
@@ -565,7 +565,7 @@ function trip(cause){if(FIRING.includes(S.seq)){S.seq='TRIP';S.seqT=0;S.trip=cau
 
 /* ---------- one physics/control step ---------- */
 function step(dt){
-  const c=cfg,m=U.moist/100,LHV=c.LHV(m),Ast=c.Ast(m);
+  const c=cfg,m=U.moist/100,LHV=c.LHV(m),Ast=c.Ast(m),FmaxV=c.Fmax*(1-c.mN)/(1-m);   // screws are volumetric: same dry wood per turn, wetter chips weigh more
   S.t+=dt;S.seqT+=dt;
   const Pg=pg(S.T);S.Pg=Pg;
   // sequence → commands
@@ -596,7 +596,7 @@ function step(dt){
         S.pI=clamp(S.pI,lo-30,hi+30);firing=clamp(c.Kp*e+S.pI,lo,hi);}
       else{firing=clamp(U.man,0,hi);S.pI=firing-c.Kp*e;}
       feedCmd=firing;
-      const fuelBasis=0.6*burnPot+0.4*firing/100*c.Fmax;
+      const fuelBasis=0.6*burnPot+0.4*firing/100*FmaxV;
       // FD: under-grate air for λ primary ≈ 0.6 · SA: rest of the air, trimmed on O₂ (TPE engineering model)
       fdCmd=clamp(fuelBasis*Ast*.6/(c.AirMax*c.AirP*kD)*100,15,100);
       if(S.burn>0.1*c.Fr)S.trim=clamp(S.trim+1.6*(U.o2-S.O2)*dt,-40,70);
@@ -619,7 +619,7 @@ function step(dt){
   S.idA=approach(S.idA,idCmd,(F.id?30:12)*dt);
   const vT=U.valve&&!F.reject?1:0;S.valveA=approach(S.valveA,vT,(F.reject?0.4:1/15)*dt);
   // combustion on the grate
-  const Ffeed=F.jam?0:S.feedA/100*c.Fmax;
+  const Ffeed=F.jam?0:S.feedA/100*FmaxV;
   const airP=S.fdA/100*c.AirMax*c.AirP*kD,airS=S.saA/100*c.AirMax*c.AirS,air=airP+airS+0.03*c.AirMax;
   S.lit=ign||(S.Tg>350&&S.bed>0.05);
   let burn=S.lit?Math.min(burnPot,air/Ast,airP/(Ast*.4)):0;   // char burn on the bed needs under-grate O₂
@@ -639,16 +639,26 @@ function step(dt){
   S.fdKW=c.fdKW*(S.fdA/100)**3;S.saKW=c.saKW*(S.saA/100)**3;S.idKW=c.idKW*(S.idA/100)**3;{const TgK=S.Tg+273.15,TwK=S.T+273.15,cpm=Math.max(mg,.02*c.Fr)*1.15;let T=Math.max(TwK,Math.min(TgK,(S.TcK||TgK)));
     for(let i=0;i<6;i++){const f=cpm*(TgK-T)-c.Krad*(T**4-TwK**4),df=-cpm-4*c.Krad*T**3;T=clamp(T-f/df,TwK,Math.max(TwK,TgK))}S.TcK=T;
     S.Tfur=S.Tfur===undefined?T-273.15:S.Tfur+((T-273.15)-S.Tfur)*Math.min(1,dt/40)}
-  // CO (ppm dry): mixing by SA jet, excess air, chamber temperature, wet fuel, volatile puff when the Middle ram strokes
-  {const fL=.7+3.5*Math.exp(-(clamp(lam,.5,4)-1)/.18),fT=Math.min(8,Math.exp(Math.max(0,650-S.Tfur)/90)),fMix=clamp(Math.pow(55/Math.max(S.vj||0,8),1.5),.4,8),
-    fW=1+Math.max(0,m-.35)*3,puff=S.gmov[1]?.8:S.gmov[0]?.3:0,COt=burn>.02*c.Fr?60*fL*fT*fMix*fW*(1+puff)+(1-etaC)*60000:0;
-   S.CO+=(Math.min(50000,COt)-S.CO)*Math.min(1,dt/20);S.CO10=(S.CO10??S.CO)+(S.CO-(S.CO10??S.CO))*Math.min(1,dt/600)}
   Object.assign(S,{burn,lam,Qr,Qabs,Tflue,draft,heat:Qr/c.Qref,O2:burn>1e-4?clamp(21*(lam-1)/lam,0,21):21,etaC});
   // flue gas analysis: above the bed (λ primary), furnace exit (after SA), ID fan outlet (after duct / APH / cyclone air in-leak)
   if(burn>1e-4){const lamS=lam*(1+c.leak),fb=flueGas(U.fuel,m,Math.max(.05,S.lamP),0),fx=flueGas(U.fuel,m,lam,S.CO),fs=flueGas(U.fuel,m,lamS,S.CO*fx.dry/(fx.dry+(lamS-lam)*fx.O2st*4.76));
     S.fg={bed:fb,ex:fx,st:fs,lamS};S.co2kgs=fx.CO2*44.01/1000*burn;S.co2kg=(S.co2kg||0)+S.co2kgs*dt;
     S.fgNm3=fs.wet*22.414/1000*burn*3600;S.CO2d=100*fx.CO2/fx.dry}
   else{S.fg=null;S.co2kgs=0;S.CO2d=0;S.fgNm3=0}
+  /* CO (ppm dry), burnout kinetics: gas leaving the bed is CO-rich (λ primary ≈ 0.6); above the bed it burns out
+     at a rate ∝ √O₂ · exp(−11000/T) (Howard-type, softened for mixing-limited burnout) × SA mixing × residence time. Wet fuel = more gas volume (less time),
+     colder pockets over the drying zone. Below λ 1 the CO left is set by the oxygen shortage. */
+  {let COt=0;
+   if(burn>.02*c.Fr&&S.fg){const fx=S.fg.ex,fb=S.fg.bed,T=S.Tfur+273.15;
+     if(!c.vol0){const r=flueGas(c.fk,c.mN,1.4,0);c.vol0=c.Fr*r.wet*1073}
+     const puff=S.gmov[1]?.8:S.gmov[0]?.3:0,COin=fb.CO*(1+puff)/fx.dry*1e6,
+       tau=clamp(c.vol0/(burn*fx.wet*T),.25,4),mix=clamp(Math.pow((S.vj||0)/55,1.3),.03,1.6),
+       xO2=Math.max(.0005,fx.O2/fx.wet),fW=Math.exp(-3*Math.max(0,m-.40)),
+       Da=c.Kco*mix*tau*Math.sqrt(xO2/.05)*Math.exp(11000/1073-11000/T)*fW;
+     COt=COin*Math.exp(-Da);
+     if(lam<1){const r=flueGas(U.fuel,m,lam,0);COt=Math.max(COt,1e6*r.CO/r.dry)}
+     COt+=25+(1-etaC)*8000}
+   S.CO+=(Math.min(150000,COt)-S.CO)*Math.min(1,dt/20);S.CO10=(S.CO10??S.CO)+(S.CO-(S.CO10??S.CO))*Math.min(1,dt/600)}
   // water / steam side
   const ms=Pg>0.1?S.valveA*U.dem/100*c.Ckgs*Math.sqrt(clamp(Pg/3,0,1)):0;
   const spT=U.pump==='auto'?clamp(ms/c.pumpCap*100+6*(50-S.lt),0,100):U.pump==='on'?100:0; // VFD level control with steam-flow feed-forward
