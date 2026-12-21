@@ -177,7 +177,7 @@ input[type=range]{width:100%;height:32px;accent-color:var(--eqs)}
   <div class="k"><span>เชื้อเพลิง</span><b id="k_fu">0</b><i>kg/h</i></div>
   <div class="k"><span>ไอเสียออกปล่อง</span><b id="k_ts">0</b><i>°C</i></div>
   <div class="k" id="kT"><span>อุณหภูมิห้องเผาไหม้ TT-201</span><b id="k_tf">0</b><i>°C</i></div>
-  <div class="k"><span>CO₂ ไอเสีย (แห้ง)</span><b id="k_co2">0</b><i>%</i></div>
+  <div class="k"><span>ความชื้นเชื้อเพลิง</span><b id="k_mst">0</b><i>%</i></div>
   <div class="k" id="kC"><span>CO เฉลี่ย 10 นาที</span><b id="k_co">0</b><i>ppm</i><small class="klim">(เกณฑ์ &lt; 690 ppm)</small></div>
   <div class="k" id="kD"><span>DP เตา เทียบบรรยากาศ</span><b id="k_dp">0</b><i>mmH₂O</i> <i id="k_dpa"></i></div>
 </section>
@@ -823,7 +823,7 @@ function render(rdt){
   chip.className='chip '+(S.seq==='TRIP'?'trip':S.seq==='RUN'?'run':S.seq==='OFF'?'':'seq');
   $('k_p').textContent=fmt(S.Pg,2);$('k_psp').textContent='ค่าตั้ง '+U.sp.toFixed(1);
   $('k_l').textContent=fmt(S.lt,0);$('k_s').textContent=fmt((S.ms+S.msv)*3.6,2);$('k_f').textContent=fmt(S.firing,0);
-  $('k_e').textContent=fmt(S.eff,1);$('k_o').textContent=fmt(S.O2,1);$('k_fu').textContent=fmt((S.burn+(S.dump||0))*3600,0);$('k_ts').textContent=fmt(S.Tstack,0);$('k_co').textContent=fmt(S.CO10,0);$('k_co2').textContent=S.fg?fmt(S.CO2d,1):'-';$('kC').className='k'+(S.CO10>690?' alm':act('COH')?' wrn':'');$('k_tf').textContent=fmt(S.Tfur,0);$('k_dp').textContent=(S.draft>0?'+':'')+fmt(S.draft,1);$('k_dpa').textContent=`(${S.draft>0?'+':''}${fmt(S.draft*9.807,0)} Pa)`;
+  $('k_e').textContent=fmt(S.eff,1);$('k_o').textContent=fmt(S.O2,1);$('k_fu').textContent=fmt((S.burn+(S.dump||0))*3600,0);$('k_ts').textContent=fmt(S.Tstack,0);$('k_co').textContent=fmt(S.CO10,0);$('k_mst').textContent=fmt(U.moist,0);$('kC').className='k'+(S.CO10>690?' alm':act('COH')?' wrn':'');$('k_tf').textContent=fmt(S.Tfur,0);$('k_dp').textContent=(S.draft>0?'+':'')+fmt(S.draft,1);$('k_dpa').textContent=`(${S.draft>0?'+':''}${fmt(S.draft*9.807,0)} Pa)`;
   $('kD').className='k'+(act('DRF')?' alm':act('DPL')?' wrn':'');$('kT').className='k'+(act('TFU')?' alm':act('TFL')?' wrn':'');
   const hz=x=>fmt(x/2,1)+' Hz';TV.co=fmt(S.CO10,0)+' ppm';TV.fd101=hz(S.fdA)+' · '+fmt(S.fdKW,1)+' kW';TV.id101=hz(S.idA)+' · '+fmt(S.idKW,1)+' kW';
   if(U.fdMode==='auto'){$('fdHz').value=S.fdA/2;$('fdHzV').textContent=fmt(S.fdA/2,1)}if(U.idMode==='auto'){$('idHz').value=S.idA/2;$('idHzV').textContent=fmt(S.idA/2,1)}
