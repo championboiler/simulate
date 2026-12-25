@@ -1,0 +1,10 @@
+{
+  "name": "tpe-boiler-simulator",
+  "version": "2026.12.26",
+  "private": true,
+  "description": "TPE Boiler Simulator: หน้าเว็บจำลองโรงงาน และห้องรวมให้หลายคนเจอกันในแมพเดียว",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": { "ws": "^8.18.0" }
+}
