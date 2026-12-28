@@ -6,10 +6,11 @@ const http = require('http'), fs = require('fs'), path = require('path'), zlib =
 const { WebSocketServer } = require('ws');
 
 const PORT = process.env.PORT || 3000;
-const MAX_PEOPLE = 40;      // จำนวนคนสูงสุดในห้อง
+const MAX_PEOPLE = +process.env.MAX_PEOPLE || 80;   // จำนวนคนสูงสุดในแมพ พอสำหรับหนึ่งชั้นเรียน
 const MAX_BYTES = 3000;     // ขนาดข้อความสูงสุดต่อครั้ง
 const SEND_EVERY = 150;     // ส่งตำแหน่งรวมทุกกี่มิลลิวินาที
 const NEAR = 95;            // คนที่อยู่ไกลกว่านี้ (เมตร) ส่งให้แค่วินาทีละครั้ง ประหยัดเน็ต
+const CLOSEST = 16;         // แต่ละรอบส่งถี่เฉพาะคนที่อยู่ใกล้สุดเท่านี้ ที่เหลือส่งห่าง
 
 // ---------- หน้าเว็บ ----------
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8')
@@ -70,16 +71,18 @@ wss.on('connection', ws => {
 const at = p => (Array.isArray(p.state?.p) && p.state.p.length === 3 ? p.state.p : null);
 let turn = 0;
 setInterval(() => {                                                      // แต่ละคนได้เฉพาะคนที่ขยับ คนใกล้ส่งถี่ คนไกลส่งห่าง
+  if (people.size > 25 && turn % 2) { turn++; return; }                  // คนเยอะ ส่งห่างลงครึ่งหนึ่ง ประหยัดเน็ต
   const slow = ++turn % 7 === 0;
   for (const [id, me] of people) {
     if (me.ws.readyState !== 1 || me.ws.bufferedAmount > 1e6) continue;
-    const a = at(me); let msg = '';
+    const a = at(me); let msg = '', list = [];
     for (const [k, p] of people) {
       if (k === id || !p.ver || me.sent.get(k) === p.ver) continue;
-      const b = at(p);
-      if (!slow && a && b && Math.hypot(a[0] - b[0], a[2] - b[2]) > NEAR) continue;
-      me.sent.set(k, p.ver); msg += (msg ? ',' : '') + '"' + k + '":' + p.json;
+      const b = at(p), d = a && b ? Math.hypot(a[0] - b[0], a[2] - b[2]) : 0;
+      if (slow || d <= NEAR) list.push([d, k, p]);
     }
+    if (!slow && list.length > CLOSEST) list = list.sort((x, y) => x[0] - y[0]).slice(0, CLOSEST);
+    for (const [, k, p] of list) { me.sent.set(k, p.ver); msg += (msg ? ',' : '') + '"' + k + '":' + p.json; }
     if (msg) me.ws.send('{"t":"b","l":{' + msg + '}}');
   }
 }, SEND_EVERY);
