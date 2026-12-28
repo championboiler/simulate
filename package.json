@@ -4,7 +4,13 @@
   "private": true,
   "description": "TPE Boiler Simulator: หน้าเว็บจำลองโรงงาน และห้องรวมให้หลายคนเจอกันในแมพเดียว",
   "main": "server.js",
-  "scripts": { "start": "node server.js" },
-  "engines": { "node": ">=18" },
-  "dependencies": { "ws": "^8.18.0" }
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
 }
