@@ -1,6 +1,9 @@
+
+Package
+ · JSON
 {
   "name": "tpe-boiler-simulator",
-  "version": "2027.3.1",
+  "version": "2027.4.0",
   "private": true,
   "description": "TPE Boiler Simulator: หน้าเว็บจำลองโรงงาน และห้องรวมให้หลายคนเจอกันในแมพเดียว",
   "main": "server.js",
